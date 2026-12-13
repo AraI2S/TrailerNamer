@@ -1,7 +1,8 @@
-﻿# TrailerNamer 1.0.3 | Windows PowerShell 5.1
-param([string]$VideoPath, [switch]$SelfTest)
+﻿# TrailerNamer 1.1.0 | Windows PowerShell 5.1
+param([string]$VideoPath, [switch]$SelfTest, [switch]$SkipAR)
 $ErrorActionPreference = 'Stop'
 $tool = $PSScriptRoot
+. (Join-Path $tool 'ActiveAR.ps1')
 # Windows PowerShell 5.1 may return a JSON array as a single pipeline object.
 # Assign first, then enumerate the result explicitly in the array expression.
 $titleData = Get-Content -LiteralPath (Join-Path $tool 'Titles.json') -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -29,7 +30,7 @@ function Find-Title([string]$title,[string]$year) {
     if ($hits.Count -eq 1) { return $hits[0] }
 }
 # These tokens mark a descriptor, not a film title. Never search inside the title after it has been separated.
-$script:marker = '(?i)(?<![\p{L}\p{Nd}])(?:IMAX|(?:Complete\s+)?Official(?:\s+Countdown|\s+Teaser)?\s+Trailer|(?:Official\s+Final|Final\s+Official|Final|International|Red\s+Band|Green\s+Band|Theatrical|Extended|First\s+Look|Announcement)\s+(?:Trailer|TLR)(?![\w-])|Special\s+Look(?:\s+Trailer)?|Sneak\s+Peek|Teaser(?:\s+Trailer)?|Exclusive\s+Trailer|Tr[aá]iler|TLR(?=[\s\-\d]|$)|T\d+[A-Za-z]?\b|Preshow|Prologue|AP)(?![\p{L}])'
+$script:marker = '(?i)(?<![\p{L}\p{Nd}])(?:IMAX|(?:(?:For[\s-]+Your[\s-]+Consideration|ForYourConsideration|FYC|F\.Y\.C\.?)|Awards?|Festival|Domestic|Main|Full|Promotional|Concept|Launch)\s+(?:Trailer|TLR)(?![\w-])|(?:Complete\s+)?Official(?:\s+Countdown|\s+Teaser)?\s+Trailer|(?:Official\s+Final|Final\s+Official|Final|International|Red\s+Band|Green\s+Band|Theatrical|Extended|First\s+Look|Announcement)\s+(?:Trailer|TLR)(?![\w-])|Special\s+Look(?:\s+Trailer)?|Sneak\s+Peek|Teaser(?:\s+Trailer)?|Exclusive\s+Trailer|Tr[aá]iler|TLR(?=[\s\-\d]|$)|T\d+[A-Za-z]?\b|Preshow|Prologue|AP)(?![\p{L}])'
 $script:resWord = '(?:\d{3,5}\s*[xX×]\s*\d{3,5}|(?:8|6|5|4|3|2)K(?:\s+Ultra\s+HD)?|2160P|4320P|1440P|1080P|720P|480P|UHD|FHD|HD)'
 function Get-Tier([int]$w,[int]$h) {
     # Width-based library classes (cinema crops), not a claim about acquisition resolution.
@@ -102,6 +103,15 @@ function Format-Descriptor([string]$tail) {
     $tail=$tail -replace '(?i)\bTráiler\b','Trailer'
     # Retain existing TLR-type tokens; type phrases, numbered codes and bare Trailer.
     $rules=@(
+      @('(?i)(?<![\w-])(?:(?:For[\s-]+Your[\s-]+Consideration|ForYourConsideration|FYC|F\.Y\.C\.?)\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?(?:For[\s-]+Your[\s-]+Consideration|ForYourConsideration|FYC|F\.Y\.C\.?)(?![\w-])|TLR-(?:For[\s-]+Your[\s-]+Consideration|ForYourConsideration|FYC|F\.Y\.C\.?)(?![\w-]))','TLR-ForYourConsideration'),
+      @('(?i)(?<![\w-])(?:Awards?\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Awards?(?![\w-])|TLR-Awards?(?![\w-]))','TLR-Awards'),
+      @('(?i)(?<![\w-])(?:Festival\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Festival(?![\w-])|TLR-Festival(?![\w-]))','TLR-Festival'),
+      @('(?i)(?<![\w-])(?:Domestic\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Domestic(?![\w-])|TLR-Domestic(?![\w-]))','TLR-Domestic'),
+      @('(?i)(?<![\w-])(?:Main\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Main(?![\w-])|TLR-Main(?![\w-]))','TLR-Main'),
+      @('(?i)(?<![\w-])(?:Full\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Full(?![\w-])|TLR-Full(?![\w-]))','TLR-Full'),
+      @('(?i)(?<![\w-])(?:Promotional\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Promotional(?![\w-])|TLR-Promotional(?![\w-]))','TLR-Promotional'),
+      @('(?i)(?<![\w-])(?:Concept\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Concept(?![\w-])|TLR-Concept(?![\w-]))','TLR-Concept'),
+      @('(?i)(?<![\w-])(?:Launch\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+(?:-\s*)?Launch(?![\w-])|TLR-Launch(?![\w-]))','TLR-Launch'),
       @('(?i)\b(?:Official\s+Final|Final\s+Official)\s+(?:Trailer|TLR)(?![\w-])','TLR-OfficialFinal'),
       @('(?i)\b(?:Final\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+Final\b)','TLR-Final'),
       @('(?i)\bInternational\s+(?:Trailer|TLR)(?![\w-])','TLR-International'),
@@ -128,11 +138,11 @@ function Format-Descriptor([string]$tail) {
     $tail=$tail -replace '(?i)\bT(?<code>\d+[a-z]?)(?=\s|$)','TLR-${code}'
     $tail=$tail -replace '(?i)\bTrailer\b','TLR'
     $tail=$tail -replace '(?i)\bTLR-(\d+[a-z]?)-Extended\b','TLR-$1 Extended'
-    $tail=$tail -replace '(?i)\b(TLR-(?:Teaser|Official|SpecialLook|Exclusive|SneakPeek|Final|OfficialFinal|International|RedBand|GreenBand|Theatrical|Extended|FirstLook|Announcement))\s+#?(\d+)\b','$1$2'
+    $tail=$tail -replace '(?i)\b(TLR-(?:Teaser|Official|SpecialLook|Exclusive|SneakPeek|Final|OfficialFinal|International|RedBand|GreenBand|Theatrical|Extended|FirstLook|Announcement|ForYourConsideration|Awards|Festival|Domestic|Main|Full|Promotional|Concept|Launch))\s+#?(\d+)\b','$1$2'
     for($i=0;$i -lt $held.Count;$i++){$tail=$tail.Replace(('@@Q'+$i+'@@'),$held[$i])}
     return (Clean $tail).Trim([char[]]' -')
 }
-function Make-Proposal([string]$name,[long]$size,$probe) {
+function Make-Proposal([string]$name,[long]$size,$probe,$arEvidence=$null) {
     $ext=[IO.Path]::GetExtension($name); $raw=[IO.Path]::GetFileNameWithoutExtension($name)
     $s=Clean $raw; $notes=New-Object 'System.Collections.Generic.List[string]'
     if($s -notmatch '\s' -and $s -match '\.[A-Za-z]' -and $s -match '\.(?:19|20)\d{2}\.'){ $s=$s -replace '\.(?=[A-Za-z]|(?:19|20)\d{2}(?:\.|$))',' '; $s=$s -replace '(?<=\d{4})\.(?=\d{3,4}[pP]\b)',' ' }
@@ -175,13 +185,27 @@ function Make-Proposal([string]$name,[long]$size,$probe) {
     if($arDecision.Count -gt 0){$hasImax=[bool]$arDecision[0].imax;$notes.Add('IMAX：复用此前已核查的同名同大小素材记录。')}
     if($dar -ge 2.35 -and -not $specialAR){if($hasImax){$notes.Add('Scope 显示容器：按约定移除 IMAX。')};$hasImax=$false}
     elseif($specialAR){$notes.Add('1.43 标识保留；特殊 SAR / 画幅需你亲自核实。')}
-    elseif($arDecision.Count -eq 0){if($hasImax){$notes.Add('IMAX 沿用原名标记，未验证有效画幅。')}elseif($dar -gt 0 -and $dar -lt 2.35){$notes.Add('高容器不能证明 IMAX 扩展画幅；默认不添加，请按内容确认。')}}
+    elseif($arDecision.Count -eq 0){
+        if($probe.ok -and $dar -ge 1.73 -and $dar -le 2.07 -and $arEvidence -and $arEvidence.state -eq 'MIXED'){
+            $hasImax=$true
+            $notes.Add('IMAX：由多处有效画幅变化提出建议，不等同于官方 IMAX 独占认证。')
+        }elseif($hasImax){$notes.Add('IMAX 沿用原名标记；未取得足够的新证据改变它。')}
+        elseif($dar -gt 0 -and $dar -lt 2.35){$notes.Add('没有充分的扩展画幅证据；默认不添加，请按内容确认。')}
+    }
+    if($arEvidence -and $arDecision.Count -eq 0 -and -not $specialAR -and $dar -lt 2.35){
+        $notes.Add($arEvidence.message)
+        foreach($sample in @($arEvidence.samples)){
+            $ratioText=if($sample.ratio -gt 0){$sample.ratio.ToString('F3',[Globalization.CultureInfo]::InvariantCulture)}else{'-'}
+            $notes.Add(('{0:F2}s | {1} | AR {2} | {3}' -f $sample.time,$sample.kind,$ratioText,$sample.reason))
+        }
+    }
     $tail=$tail -replace '(?i)\bIMAX\s+190(?=\s|$)','IMAX'
     $tail=$tail -replace '(?i)\[IMAX(?:\s+1\.43)?\]',' '
     $tail=$tail -replace '(?i)(?<!\w)IMAX(?:\s+1\.43)?(?!\w)\s*[-]?',' '
     $desc=Format-Descriptor $tail
     if(-not $desc){$desc='TLR';$notes.Add('没有明确预告片代码；暂用 TLR，不猜测编号。')}
     elseif($desc -notmatch '(?i)(?:^|\s)(?:TLR(?:-|\s|$)|Preshow\b|AP\b|Prologue\b)'){$notes.Add('素材类型未明确识别，原有描述已保留。')}
+    if($desc -match '(?i)^.+?\s+TLR(?:-|\s|$)'){$notes.Add('TLR 前仍有未归类的描述；保留原义，请按需编辑。')}
     $body=Clean ($prefix+' '+$(if($hasImax){if($specialAR){'IMAX 1.43'}else{'IMAX'}})+' '+$desc)
     if($tier -and ($tier -ne '4K' -or -not $probe.ok)){$body+=' ['+$tier+']'}
     if($master){$body+=' MASTER'}
@@ -248,6 +272,33 @@ function Save-History([string]$source,[string]$target,[long]$size,[string]$state
 }
 function Run-SelfTest {
     $cases=@(
+        @('PROJECT HAIL MARY (2026) - For Your Consideration Trailer [4K Ultra HD].mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('PROJECT HAIL MARY (2026) - For Your Consideration TLR.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('Project Hail Mary (2026) Trailer For Your Consideration.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('Project Hail Mary For Your Consideration Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('Project Hail Mary (2026) FYC Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('Project Hail Mary (2026) Trailer F.Y.C..mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('ProjectHailMary(2026) TLR-FYC.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('ProjectHailMary(2026) TLR-ForYourConsideration.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('ProjectHailMary(2026) IMAX For Your Consideration Trailer [Original 5.1 Audio] MASTER.mov',1920,1080,'ProjectHailMary(2026) IMAX TLR-ForYourConsideration [Original 5.1 Audio] [1080P] MASTER'),
+        @('ProjectHailMary(2026) Trailer F4 [For Your Consideration Audio].mkv',3840,2160,'ProjectHailMary(2026) TLR-F4 [For Your Consideration Audio]'),
+        @('ProjectHailMary(2026) For Your Consideration Trailer 2.mkv',3840,2160,'ProjectHailMary(2026) TLR-ForYourConsideration2'),
+        @('Project Hail Mary (2026) Awards Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Awards'),
+        @('ProjectHailMary(2026) TLR-Awards.mkv',3840,2160,'ProjectHailMary(2026) TLR-Awards'),
+        @('Project Hail Mary (2026) Festival Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Festival'),
+        @('ProjectHailMary(2026) TLR-Festival.mkv',3840,2160,'ProjectHailMary(2026) TLR-Festival'),
+        @('Project Hail Mary (2026) Domestic Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Domestic'),
+        @('ProjectHailMary(2026) TLR-Domestic.mkv',3840,2160,'ProjectHailMary(2026) TLR-Domestic'),
+        @('Project Hail Mary (2026) Main Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Main'),
+        @('ProjectHailMary(2026) TLR-Main.mkv',3840,2160,'ProjectHailMary(2026) TLR-Main'),
+        @('Project Hail Mary (2026) Full Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Full'),
+        @('ProjectHailMary(2026) TLR-Full.mkv',3840,2160,'ProjectHailMary(2026) TLR-Full'),
+        @('Project Hail Mary (2026) Promotional Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Promotional'),
+        @('ProjectHailMary(2026) TLR-Promotional.mkv',3840,2160,'ProjectHailMary(2026) TLR-Promotional'),
+        @('Project Hail Mary (2026) Concept Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Concept'),
+        @('ProjectHailMary(2026) TLR-Concept.mkv',3840,2160,'ProjectHailMary(2026) TLR-Concept'),
+        @('Project Hail Mary (2026) Launch Trailer.mkv',3840,2160,'ProjectHailMary(2026) TLR-Launch'),
+        @('ProjectHailMary(2026) TLR-Launch.mkv',3840,2160,'ProjectHailMary(2026) TLR-Launch'),
         @('DUNE - PART THREE (2026) - IMAX Final Trailer [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
         @('DunePartThree(2026) IMAX Final TLR [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
         @('DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
@@ -309,6 +360,21 @@ function Run-SelfTest {
         foreach($c in $fixtures){$p=[pscustomobject]@{ok=$true;video=[pscustomobject]@{width=$c.width;height=$c.height;sample_aspect_ratio=$c.sar};audio=@()};$r=Make-Proposal $c.name ([long]$c.size) $p;if($r.stem+$r.extension -cne $c.expected){Write-Host ('FAIL: '+$c.name+' -> '+$r.stem+$r.extension+' expected '+$c.expected);$bad++}}
         Write-Host ('Historical filename fixtures tested: '+$fixtures.Count)
     }else{throw 'Regression.json is missing'}
+    Test-ARAnalyzer
+    Test-ARVideo
+    $mixed=New-ARResult 'MIXED' 'synthetic mixed evidence'
+    $inconclusive=New-ARResult 'INCONCLUSIVE' 'synthetic incomplete evidence'
+    $tallProbe=[pscustomobject]@{ok=$true;video=[pscustomobject]@{width=3840;height=2160;sample_aspect_ratio='1:1'};audio=@()}
+    $scopeProbe=[pscustomobject]@{ok=$true;video=[pscustomobject]@{width=3840;height=1608;sample_aspect_ratio='1:1'};audio=@()}
+    $newCases=@(
+        @('PROJECT HAIL MARY (2026) - For Your Consideration Trailer [4K Ultra HD].mkv',0,$tallProbe,$mixed,'ProjectHailMary(2026) IMAX TLR-ForYourConsideration'),
+        @('PROJECT HAIL MARY (2026) - For Your Consideration Trailer [4K Ultra HD].mkv',0,$tallProbe,$inconclusive,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('PROJECT HAIL MARY (2026) - For Your Consideration Trailer [4K Ultra HD].mkv',0,$scopeProbe,$mixed,'ProjectHailMary(2026) TLR-ForYourConsideration'),
+        @('Digger(2026) TLR-F4.mkv',5058038598,$tallProbe,$mixed,'Digger(2026) TLR-F4'),
+        @('DunePartThree(2026) IMAX TLR-1.mkv',0,$tallProbe,$inconclusive,'DunePartThree(2026) IMAX TLR-1'),
+        @('TheOdyssey(2026) IMAX 1.43 Trailer A MASTER.mov',0,$tallProbe,$mixed,'TheOdyssey(2026) IMAX 1.43 TLR-A MASTER')
+    )
+    foreach($c in $newCases){$r=Make-Proposal $c[0] ([long]$c[1]) $c[2] $c[3];if($r.stem -cne $c[4]){Write-Host ('FAIL AR proposal: '+$r.stem+' expected '+$c[4]);$bad++}else{Write-Host ('PASS AR proposal: '+$r.stem)}}
     if($bad){throw "$bad self-tests failed"};Write-Host 'All proposal examples passed.'
 }
 if($SelfTest){Run-SelfTest;exit 0}
@@ -330,13 +396,20 @@ function Show-Proposal([string]$path) {
     Write-Host ('正在读取：'+$item.Name)
     Write-Progress -Activity 'TrailerNamer' -Status 'FFprobe: 正在读取元数据（最多 12 秒）' -PercentComplete 15
     $p=Get-Probe $path
-    Write-Progress -Activity 'TrailerNamer' -Status '生成命名建议' -PercentComplete 85
     $proposal=Make-Proposal $item.Name $size $p
+    $arEvidence=$null
+    # Historical per-file decisions and manually labelled 1.43 files take precedence.
+    $record=@($script:arRecords|Where-Object {$_.name -ceq $item.Name -and [long]$_.sizeBytes -eq $size}|Select-Object -First 1)
+    if(-not $SkipAR -and $p.ok -and $proposal.boundary -and $record.Count -eq 0 -and $proposal.stem -notmatch '(?i)\bIMAX\s+1\.43\b' -and $proposal.stem -match '(?i)(?:^|\s)TLR(?:-|\s|$)' -and $proposal.dar -ge 1.73 -and $proposal.dar -le 2.07){
+        try{$arEvidence=Get-ARSurvey $path $p}catch{$arEvidence=New-ARResult 'UNAVAILABLE' ('有效画幅调查未完成：'+$_.Exception.Message)}
+        $proposal=Make-Proposal $item.Name $size $p $arEvidence
+    }
+    Write-Progress -Activity 'TrailerNamer' -Status '生成命名建议' -PercentComplete 85
     $suggested=Get-UniqueProposal $path $proposal $p
     $collision=$suggested -cne $proposal.stem
     Write-Progress -Activity 'TrailerNamer' -Completed
     $form=New-Object Windows.Forms.Form
-    $form.Text='TrailerNamer v1.0.3 — 单文件命名';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(950,680);$form.MinimumSize=New-Object Drawing.Size(760,570);$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.Font=New-Object Drawing.Font('Microsoft YaHei UI',10)
+    $form.Text='TrailerNamer v1.1.0 — 单文件命名';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(950,680);$form.MinimumSize=New-Object Drawing.Size(760,570);$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.Font=New-Object Drawing.Font('Microsoft YaHei UI',10)
     $layout=New-Object Windows.Forms.TableLayoutPanel;$layout.Dock='Fill';$layout.ColumnCount=1;$layout.RowCount=10;$layout.Padding=New-Object Windows.Forms.Padding(16)
     foreach($height in @(28,49,28,45,32,37,95,0,30,54)){
         $style=New-Object Windows.Forms.RowStyle
