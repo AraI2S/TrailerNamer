@@ -1,8 +1,10 @@
 @echo off
 setlocal
-powershell.exe -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0Propose.ps1" %*
-if errorlevel 1 (
+powershell.exe -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0TrailerNamer.ps1" %*
+set "rc=%errorlevel%"
+if not "%rc%"=="0" (
     echo.
-    echo Trailer Propose did not complete. See the message above.
+    echo TrailerNamer did not complete. Run Test_Rules.bat if startup fails.
     pause
 )
+exit /b %rc%

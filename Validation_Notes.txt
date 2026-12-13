@@ -1,0 +1,5 @@
+﻿验收范围与限制
+- 实际旧版 ZIP 的源码已逐项对照；本次是就地修复，不是重新制作程序。
+- 本环境未安装 PowerShell，网络也无法取得 PowerShell 运行时。未执行 Windows PowerShell 原生语法解析、实际 GUI 或本机回归自检。
+- 已核对源码智能引号字符清零、UTF-8 BOM、CRLF、启动器路径、三份 JSON 原样保留、压缩包完整性。
+- 原生语法和行为验证可用 Test_Rules.bat，失败时上传 UPLOAD_THIS_TrailerNamer_Test.txt。
