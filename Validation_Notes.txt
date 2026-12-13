@@ -1,5 +1,5 @@
 ﻿验收范围与限制
-- 实际旧版 ZIP 的源码已逐项对照；本次是就地修复，不是重新制作程序。
-- 本环境未安装 PowerShell，网络也无法取得 PowerShell 运行时。未执行 Windows PowerShell 原生语法解析、实际 GUI 或本机回归自检。
-- 已核对源码智能引号字符清零、UTF-8 BOM、CRLF、启动器路径、三份 JSON 原样保留、压缩包完整性。
-- 原生语法和行为验证可用 Test_Rules.bat，失败时上传 UPLOAD_THIS_TrailerNamer_Test.txt。
+- 基于 v1.0.2 ZIP 修改现有类型规则、标题边界和独立测试，未重构 GUI 或执行逻辑。
+- 独立离线正则规则复现：292 条历史样本及 26 条新增样本全部通过（含用户示例、旧错误写法、重复运行、MASTER、分辨率、Scope 和保护标签）。
+- 独立复现不是 PowerShell 原生执行；本环境无 PowerShell。Test_Rules.bat 运行实际主脚本的 44 个独立案例及 292 条历史样本。
+- 已检查源码 UTF-8 BOM、CRLF 以及不相关组件保持不变。

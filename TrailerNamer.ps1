@@ -1,4 +1,4 @@
-﻿# TrailerNamer 1.0.1 | Windows PowerShell 5.1
+﻿# TrailerNamer 1.0.3 | Windows PowerShell 5.1
 param([string]$VideoPath, [switch]$SelfTest)
 $ErrorActionPreference = 'Stop'
 $tool = $PSScriptRoot
@@ -29,7 +29,7 @@ function Find-Title([string]$title,[string]$year) {
     if ($hits.Count -eq 1) { return $hits[0] }
 }
 # These tokens mark a descriptor, not a film title. Never search inside the title after it has been separated.
-$script:marker = '(?i)(?<![\p{L}\p{Nd}])(?:IMAX|(?:Complete\s+)?Official(?:\s+Countdown|\s+Teaser)?\s+Trailer|Special\s+Look(?:\s+Trailer)?|Sneak\s+Peek|Teaser(?:\s+Trailer)?|Exclusive\s+Trailer|Tr[aá]iler|TLR(?=[\s\-\d]|$)|T\d+[A-Za-z]?\b|Preshow|Prologue|AP)(?![\p{L}])'
+$script:marker = '(?i)(?<![\p{L}\p{Nd}])(?:IMAX|(?:Complete\s+)?Official(?:\s+Countdown|\s+Teaser)?\s+Trailer|(?:Official\s+Final|Final\s+Official|Final|International|Red\s+Band|Green\s+Band|Theatrical|Extended|First\s+Look|Announcement)\s+(?:Trailer|TLR)(?![\w-])|Special\s+Look(?:\s+Trailer)?|Sneak\s+Peek|Teaser(?:\s+Trailer)?|Exclusive\s+Trailer|Tr[aá]iler|TLR(?=[\s\-\d]|$)|T\d+[A-Za-z]?\b|Preshow|Prologue|AP)(?![\p{L}])'
 $script:resWord = '(?:\d{3,5}\s*[xX×]\s*\d{3,5}|(?:8|6|5|4|3|2)K(?:\s+Ultra\s+HD)?|2160P|4320P|1440P|1080P|720P|480P|UHD|FHD|HD)'
 function Get-Tier([int]$w,[int]$h) {
     # Width-based library classes (cinema crops), not a claim about acquisition resolution.
@@ -102,6 +102,15 @@ function Format-Descriptor([string]$tail) {
     $tail=$tail -replace '(?i)\bTráiler\b','Trailer'
     # Retain existing TLR-type tokens; type phrases, numbered codes and bare Trailer.
     $rules=@(
+      @('(?i)\b(?:Official\s+Final|Final\s+Official)\s+(?:Trailer|TLR)(?![\w-])','TLR-OfficialFinal'),
+      @('(?i)\b(?:Final\s+(?:Trailer|TLR)(?![\w-])|(?:Trailer|TLR)\s+Final\b)','TLR-Final'),
+      @('(?i)\bInternational\s+(?:Trailer|TLR)(?![\w-])','TLR-International'),
+      @('(?i)\bRed\s+Band\s+(?:Trailer|TLR)(?![\w-])','TLR-RedBand'),
+      @('(?i)\bGreen\s+Band\s+(?:Trailer|TLR)(?![\w-])','TLR-GreenBand'),
+      @('(?i)\bTheatrical\s+(?:Trailer|TLR)(?![\w-])','TLR-Theatrical'),
+      @('(?i)\bExtended\s+(?:Trailer|TLR)(?![\w-])','TLR-Extended'),
+      @('(?i)\bFirst\s+Look\s+(?:Trailer|TLR)(?![\w-])','TLR-FirstLook'),
+      @('(?i)\bAnnouncement\s+(?:Trailer|TLR)(?![\w-])','TLR-Announcement'),
       @('(?i)\bComplete\s+Official\s+Trailer\b','TLR-CompleteOfficial'),
       @('(?i)\bOfficial\s+Countdown\s+Trailer\b','TLR-OfficialCountdown'),
       @('(?i)\bOfficial\s+Teaser(?:\s+Trailer)?\b','TLR-OfficialTeaser'),
@@ -119,7 +128,7 @@ function Format-Descriptor([string]$tail) {
     $tail=$tail -replace '(?i)\bT(?<code>\d+[a-z]?)(?=\s|$)','TLR-${code}'
     $tail=$tail -replace '(?i)\bTrailer\b','TLR'
     $tail=$tail -replace '(?i)\bTLR-(\d+[a-z]?)-Extended\b','TLR-$1 Extended'
-    $tail=$tail -replace '(?i)\b(TLR-(?:Teaser|Official|SpecialLook|Exclusive|SneakPeek))\s+#?(\d+)\b','$1$2'
+    $tail=$tail -replace '(?i)\b(TLR-(?:Teaser|Official|SpecialLook|Exclusive|SneakPeek|Final|OfficialFinal|International|RedBand|GreenBand|Theatrical|Extended|FirstLook|Announcement))\s+#?(\d+)\b','$1$2'
     for($i=0;$i -lt $held.Count;$i++){$tail=$tail.Replace(('@@Q'+$i+'@@'),$held[$i])}
     return (Clean $tail).Trim([char[]]' -')
 }
@@ -239,6 +248,32 @@ function Save-History([string]$source,[string]$target,[long]$size,[string]$state
 }
 function Run-SelfTest {
     $cases=@(
+        @('DUNE - PART THREE (2026) - IMAX Final Trailer [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
+        @('DunePartThree(2026) IMAX Final TLR [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
+        @('DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio].mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio]'),
+        @('Dune Part Three (2026) IMAX Trailer Final.mkv',3840,2160,'DunePartThree(2026) IMAX TLR-Final'),
+        @('Dune Part Three (2026) Official Final Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-OfficialFinal'),
+        @('Dune Part Three (2026) Final Official Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-OfficialFinal'),
+        @('Dune Part Three Final Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-Final'),
+        @('Dune Part Three (2026) IMAX Final Trailer 2 MASTER.mov',2048,1080,'DunePartThree(2026) IMAX TLR-Final2 [2K] MASTER'),
+        @('Dune Part Three (2026) IMAX Final Trailer [Original 5.1 Audio] MASTER.mov',1920,1080,'DunePartThree(2026) IMAX TLR-Final [Original 5.1 Audio] [1080P] MASTER'),
+        @('Dune Part Three (2026) IMAX Final Trailer.mkv',3840,1608,'DunePartThree(2026) TLR-Final'),
+        @('Dune Part Three (2026) International Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-International'),
+        @('DunePartThree(2026) TLR-International.mkv',3840,2160,'DunePartThree(2026) TLR-International'),
+        @('Dune Part Three (2026) Red Band Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-RedBand'),
+        @('DunePartThree(2026) TLR-RedBand.mkv',3840,2160,'DunePartThree(2026) TLR-RedBand'),
+        @('Dune Part Three (2026) Green Band Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-GreenBand'),
+        @('DunePartThree(2026) TLR-GreenBand.mkv',3840,2160,'DunePartThree(2026) TLR-GreenBand'),
+        @('Dune Part Three (2026) Theatrical Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-Theatrical'),
+        @('DunePartThree(2026) TLR-Theatrical.mkv',3840,2160,'DunePartThree(2026) TLR-Theatrical'),
+        @('Dune Part Three (2026) Extended Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-Extended'),
+        @('DunePartThree(2026) TLR-Extended.mkv',3840,2160,'DunePartThree(2026) TLR-Extended'),
+        @('Dune Part Three (2026) First Look Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-FirstLook'),
+        @('DunePartThree(2026) TLR-FirstLook.mkv',3840,2160,'DunePartThree(2026) TLR-FirstLook'),
+        @('Dune Part Three (2026) Announcement Trailer.mkv',3840,2160,'DunePartThree(2026) TLR-Announcement'),
+        @('DunePartThree(2026) TLR-Announcement.mkv',3840,2160,'DunePartThree(2026) TLR-Announcement'),
+        @('DunePartThree(2026) TLR-4 Extended.mkv',3840,2160,'DunePartThree(2026) TLR-4 Extended'),
+        @('DunePartThree(2026) TLR-1 [Final Trailer Audio].mkv',3840,2160,'DunePartThree(2026) TLR-1 [Final Trailer Audio]'),
         @('AvengersDoomsday(2026) Special Look Trailer [4K Ultra HD].mkv',3840,1608,'AvengersDoomsday(2026) TLR-SpecialLook'),
         @('Dune Part Two (2024) IMAX Trailer F4 4K MASTER.mov',4096,2160,'DunePartTwo(2024) IMAX TLR-F4 MASTER'),
         @('DunePartThree(2026) IMAX TLR-1 [444 16ch].mkv',4096,2160,'DunePartThree(2026) IMAX TLR-1 [444 16ch]'),
@@ -301,7 +336,7 @@ function Show-Proposal([string]$path) {
     $collision=$suggested -cne $proposal.stem
     Write-Progress -Activity 'TrailerNamer' -Completed
     $form=New-Object Windows.Forms.Form
-    $form.Text='TrailerNamer v1.0.1 — 单文件命名';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(950,680);$form.MinimumSize=New-Object Drawing.Size(760,570);$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.Font=New-Object Drawing.Font('Microsoft YaHei UI',10)
+    $form.Text='TrailerNamer v1.0.3 — 单文件命名';$form.StartPosition='CenterScreen';$form.Size=New-Object Drawing.Size(950,680);$form.MinimumSize=New-Object Drawing.Size(760,570);$form.AutoScaleMode=[Windows.Forms.AutoScaleMode]::Font;$form.Font=New-Object Drawing.Font('Microsoft YaHei UI',10)
     $layout=New-Object Windows.Forms.TableLayoutPanel;$layout.Dock='Fill';$layout.ColumnCount=1;$layout.RowCount=10;$layout.Padding=New-Object Windows.Forms.Padding(16)
     foreach($height in @(28,49,28,45,32,37,95,0,30,54)){
         $style=New-Object Windows.Forms.RowStyle
@@ -381,7 +416,6 @@ try{
     while($selected){
         $r=Show-Proposal $selected
         if($r.action -eq 'renamed'){Write-Host ('SUCCESS: '+$r.path) -ForegroundColor Green
-            Show-Message ('已重命名：'+[Environment]::NewLine+[IO.Path]::GetFileName($r.path)) '重命名成功'
             break
         }elseif($r.action -ne 'next'){break}
         $selected=Select-Video ([IO.Path]::GetDirectoryName($r.path))
