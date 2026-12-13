@@ -1,7 +1,7 @@
 @echo off
 setlocal
 chcp 65001 >nul
-set "report=%~dp0UPLOAD_THIS_TrailerNamer_Test.txt"
+set "report=%TEMP%\TrailerNamer_Test_%RANDOM%_%RANDOM%.txt"
 powershell.exe -NoLogo -NoProfile -STA -ExecutionPolicy Bypass -File "%~dp0TrailerNamer.ps1" -SelfTest > "%report%" 2>&1
 set "rc=%errorlevel%"
 >> "%report%" echo.
